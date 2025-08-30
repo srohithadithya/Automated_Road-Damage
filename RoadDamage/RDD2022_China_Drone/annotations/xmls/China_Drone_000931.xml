@@ -1,22 +1,3 @@
-<annotation>
-	<folder>images</folder>
-	<filename>China_Drone_000931.jpg</filename>
-	<size>
-		<width>512</width>
-		<height>512</height>
-		<depth>3</depth>
-	</size>
-	<segmented>0</segmented>
-	<object>
-		<name>D20</name>
-		<pose>Unspecified</pose>
-		<truncated>1</truncated>
-		<difficult>0</difficult>
-		<bndbox>
-			<xmin>1</xmin>
-			<ymin>300</ymin>
-			<xmax>512</xmax>
-			<ymax>512</ymax>
-		</bndbox>
-	</object>
-</annotation>
+version https://git-lfs.github.com/spec/v1
+oid sha256:31fc7e23acae5452e7fc9e647732c06a8c0a0406eb509b46767ce24960985a03
+size 445

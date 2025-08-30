@@ -1,10 +1,3 @@
-<annotation>
-	<folder>images</folder>
-	<filename>China_Drone_001134.jpg</filename>
-	<size>
-		<width>512</width>
-		<height>512</height>
-		<depth>3</depth>
-	</size>
-	<segmented>0</segmented>
-</annotation>
+version https://git-lfs.github.com/spec/v1
+oid sha256:adcc771f47d4a099caa6c4fce4ecb987f392d0685d424dace335884850e2dcfb
+size 211
