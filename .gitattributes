@@ -1,1 +1,2 @@
+RoadDamage/** filter=lfs diff=lfs merge=lfs -text
 RoadDamage/model/*.hdf5 filter=lfs diff=lfs merge=lfs -text
