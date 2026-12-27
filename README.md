@@ -33,6 +33,7 @@ Ensure you have the following installed:
    ```bash
    git clone https://github.com/srohithadithya/Automated_road-damage.git
    cd Automated_road-damage
+   git lfs pull   # downloads the model weights and cached arrays
    ```
 
 2. **Setup Virtual Environment** (Recommended):
@@ -60,10 +61,17 @@ Ensure you have the following installed:
      python Main.py
      ```
 
+## 🧪 Tests
+The dataset helpers have unit tests that run without TensorFlow:
+```bash
+cd RoadDamage
+python -m pytest -q
+```
+
 ## 🔍 Features & Workflow
 
 ### 1. Data Management
-- **Upload Dataset**: Load the RDD2022 (China Drone) dataset annotations and images.
+- **Upload Dataset**: Load the RDD2022 (China Drone) dataset. Uses the cached arrays in `model/X1.npy`, `Y1.npy`, `Z1.npy` when present; otherwise parses the XML annotations and builds them.
 - **Preprocess Dataset**: Normalize coordinates and preview processed samples.
 - **Split Dataset**: Automated 80/20 train-test split for model evaluation.
 
@@ -77,18 +85,21 @@ Compare performance metrics (Accuracy, Precision, Recall, F1-Score) across:
 - **Upload Test Images**: Run inference on new UAV images to detect road damage (e.g., D00, D10, D20, D40) or repairs in real-time.
 
 ## 📊 Comparison Results
-The system generates a dynamic **Confusion Matrix** and a **Comparison Graph** to visualize the superiority of the YOLOv8 extension over previous versions.
+The system generates a dynamic **Confusion Matrix** and a **Comparison Graph** comparing YOLOv5, YOLOv7 and YOLOv8 on the held-out test set.
 
 ## 📁 Project Structure
 ```text
 Automated_road-damage/
 ├── RoadDamage/
-│   ├── Main.py              # Main Application Entry Point
+│   ├── Main.py              # Tkinter GUI: training, evaluation, detection
+│   ├── dataset.py           # Annotation parsing and box helpers
+│   ├── test_dataset.py      # Unit tests for dataset.py
 │   ├── requirements.txt     # Python Dependencies
 │   ├── run.bat              # Windows Launch Script
 │   ├── model/               # Models & Weights (.hdf5, .pt, .npy)
 │   ├── testImages/          # Sample Images for Inference
 │   └── RDD2022_China_Drone/ # Dataset Structure
+├── .gitattributes           # Git LFS rules for model/
 ├── .gitignore               # Project Exclusions
 └── README.md                # Project Documentation
 ```

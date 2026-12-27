@@ -10,20 +10,15 @@ build/
 dist/
 *.egg-info/
 
-# Keep Models and Data as requested
-# RoadDamage/RDD2022_China_Drone/
-# RoadDamage/model/*.hdf5
-# RoadDamage/model/*.pt
-
 # Intermediate/Generated Files (usually unwanted)
 RoadDamage/model/*.pckl
 RoadDamage/model/X.txt.npy
 RoadDamage/model/Y.txt.npy
 RoadDamage/model/bb.txt.npy
 
-# Documentation (Excluded per request)
-DOCUMENTATION/
-
 # OS
 .DS_Store
 Thumbs.db
+
+# Test cache
+.pytest_cache/
