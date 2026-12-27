@@ -74,7 +74,7 @@ A grouped bar chart puts every model's four metrics side by side, so the trade-o
 <td width="33%" valign="top">
 
 ### 🖥️ One-window GUI
-A Tkinter interface walks through the workflow step by step and tells you which step to run first if you press a button out of order.
+A clean, light Tkinter interface with grouped steps, ✓ progress marks, a status bar and in-window error messages. Sharp on high-DPI screens.
 
 </td>
 </tr>
@@ -188,18 +188,18 @@ On Windows you can also double-click **`RoadDamage/run.bat`**. The app sets its 
 
 ## 🖱️ Using the application
 
-Work through the buttons from top to bottom. Each step needs the one before it.
+The window has a step sidebar on the left and an output panel on the right. Work through the steps from top to bottom. Each step needs the one before it, and finished steps turn green with a ✓. The status bar at the bottom shows what is running, and any error appears in the output panel instead of closing the app.
 
-| # | Button | What it does |
-|:-:|---|---|
-| 1 | **Upload Dataset** | Loads the cached arrays, or builds them from the folder you pick |
-| 2 | **Preprocess Dataset** | Shows a sample image with its annotated boxes drawn on |
-| 3 | **Splitting Dataset** | Makes a stratified 80/20 train/test split (seed 42) |
-| 4 | **Run Existing YOLOV5 Algorithm** | Trains or loads the CNN baseline and shows its metrics |
-| 5 | **Run Proposed YOLOV7 Algorithm** | Trains or loads the MobileNetV2 model and shows its metrics |
-| 6 | **Run Extension YOLOV8 Algorithm** | Loads the YOLOv8 Keras model and shows its metrics |
-| 7 | **Run Comparison Graph** | Plots all evaluated models side by side |
-| 8 | **Upload Test Images** | Runs YOLOv8 detection on an image you choose |
+| # | Section | Step | What it does |
+|:-:|---|---|---|
+| 1 | Data | **Upload Dataset** | Loads the cached arrays, or builds them from the folder you pick |
+| 2 | Data | **Preview Annotations** | Shows a sample image with its annotated boxes drawn on |
+| 3 | Data | **Split Train / Test** | Makes a stratified 80/20 train/test split (seed 42) |
+| 4 | Models | **YOLOv5 · Baseline** | Trains or loads the CNN baseline and shows its metrics |
+| 5 | Models | **YOLOv7 · Proposed** | Trains or loads the MobileNetV2 model and shows its metrics |
+| 6 | Models | **YOLOv8 · Extension** | Loads the YOLOv8 Keras model and shows its metrics |
+| 7 | Results | **Comparison Graph** | Plots all evaluated models side by side |
+| 8 | Results | **Detect Damage in Image** | Runs YOLOv8 detection on an image you choose |
 
 Sample images for step 8 are in [`RoadDamage/testImages/`](RoadDamage/testImages/).
 
@@ -333,13 +333,13 @@ Git LFS did not download them, so you have small pointer files instead. Run `git
 <details>
 <summary><b>"Please run '…' first."</b></summary>
 
-The buttons depend on each other. Run **Upload Dataset**, then **Splitting Dataset**, before any model.
+The buttons depend on each other. Run **Upload Dataset**, then **Split Train / Test**, before any model.
 </details>
 
 <details>
 <summary><b>The comparison graph shows only some models</b></summary>
 
-It plots the models you have run in this session. Run all three model buttons first.
+It plots the models you have run in this session. Run all three model steps first.
 </details>
 
 ---

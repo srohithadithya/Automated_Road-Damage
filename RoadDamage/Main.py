@@ -1,7 +1,8 @@
 import os
 import pickle
 import tkinter
-from tkinter import END, Button, Label, Scrollbar, Text, filedialog
+import traceback
+from tkinter import END, filedialog, ttk
 
 import cv2
 import matplotlib.pyplot as plt
@@ -108,7 +109,7 @@ def calculateMetrics(algorithm, predict, testY):
     metrics[algorithm] = {'Accuracy': a, 'Precision': p, 'Recall': r, 'F1 Score': f}
     conf_matrix = confusion_matrix(testY, predict, labels=range(len(CLASSES)))
     plt.figure(figsize=(5, 5))
-    sns.heatmap(conf_matrix, xticklabels=CLASSES, yticklabels=CLASSES, annot=True, cmap="viridis", fmt="g")
+    sns.heatmap(conf_matrix, xticklabels=CLASSES, yticklabels=CLASSES, annot=True, cmap="Blues", fmt="g")
     plt.title(f"{algorithm} Confusion matrix")
     plt.ylabel('True class')
     plt.xlabel('Predicted class')
@@ -121,7 +122,7 @@ def save_history(hist, path):
 
 
 def RunYOLOV5():
-    if not need(testImages, "Splitting Dataset"):
+    if not need(testImages, "Split Train / Test"):
         return
     input_img = Input(shape=(IMG_SIZE, IMG_SIZE, 3))
     x = Conv2D(32, (3, 3), padding='same', activation='relu')(input_img)
@@ -151,7 +152,7 @@ def RunYOLOV5():
 
 
 def RunYOLOV7():
-    if not need(testImages, "Splitting Dataset"):
+    if not need(testImages, "Split Train / Test"):
         return
     if not os.path.exists("model/v7.hdf5"):
         base = MobileNetV2(weights='imagenet', include_top=False, input_tensor=Input(shape=(IMG_SIZE, IMG_SIZE, 3)))
@@ -189,7 +190,7 @@ def load_yolov8():
 
 
 def RunYOLOV8():
-    if not need(testImages, "Splitting Dataset"):
+    if not need(testImages, "Split Train / Test"):
         return
     if not os.path.exists('model/v8_model.hdf5'):
         show("model/v8_model.hdf5 not found. Pull the model files with 'git lfs pull'.\n")
@@ -240,32 +241,129 @@ def damageDetection():
     plt.show()
 
 
+# ---------------------------------------------------------------- UI
+BG, CARD, BORDER = "#F4F6FA", "#FFFFFF", "#E3E8EF"
+TEXT, MUTED, ACCENT, HOVER, SUCCESS = "#1F2933", "#6B7280", "#2563EB", "#EEF3FF", "#15803D"
+FONT = "Segoe UI"
+plt.style.use("seaborn-v0_8-whitegrid")  # light, low-contrast charts to match the window
+
+if os.name == "nt":  # crisp text on scaled Windows displays instead of a blurry, oversized window
+    try:
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except (AttributeError, OSError):
+        pass
+
 main = tkinter.Tk()
-main.title("Automated Road Damage detection using UAV images and Deep Learning Techniques")
-main.geometry("1200x1200")
-main.config(bg='SlateBlue2')
+main.title("Automated Road Damage Detection")
+main.minsize(960, 600)
+main.state("zoomed") if os.name == "nt" else main.geometry("1180x720")
+main.configure(bg=BG)
 
-title = Label(main, text='Automated Road Damage Detection Using UAV Images and Deep Learning Techniques',
-              bg='SlateBlue4', fg='white', font=('times', 14, 'bold'), height=3, width=150)
-title.place(x=0, y=5)
+style = ttk.Style(main)
+style.theme_use("clam")
+style.configure("Card.TFrame", background=CARD)
+style.configure("Section.TLabel", background=CARD, foreground=MUTED, font=(FONT, 9, "bold"))
+style.configure("Step.TButton", background=CARD, foreground=TEXT, font=(FONT, 10), anchor="w",
+                padding=(14, 9), borderwidth=1, bordercolor=BORDER, lightcolor=CARD, darkcolor=CARD,
+                focuscolor=CARD)
+style.map("Step.TButton", background=[("active", HOVER)], bordercolor=[("active", ACCENT)],
+          foreground=[("active", ACCENT)])
+style.configure("Done.Step.TButton", foreground=SUCCESS)
+style.configure("Ghost.TButton", background=CARD, foreground=MUTED, font=(FONT, 9), padding=(10, 4),
+                borderwidth=0, focuscolor=CARD)
+style.map("Ghost.TButton", background=[("active", HOVER)], foreground=[("active", ACCENT)])
+style.configure("Vertical.TScrollbar", background=BG, troughcolor=CARD, bordercolor=CARD, arrowcolor=MUTED,
+                lightcolor=BG, darkcolor=BG)
 
-buttons = [
-    ("Upload Dataset", UploadDataset),
-    ("Preprocess Dataset", PreprocessDataset),
-    ("Splitting Dataset", split),
-    ("Run Existing YOLOV5 Algorithm", RunYOLOV5),
-    ("Run Proposed YOLOV7 Algorithm", RunYOLOV7),
-    ("Run Extension YOLOV8 Algorithm", RunYOLOV8),
-    ("Run Comparison Graph", comparisonGraph),
-    ("Upload Test Images", damageDetection),
+# header
+header = tkinter.Frame(main, bg=CARD)
+header.pack(fill="x")
+tkinter.Label(header, text="Automated Road Damage Detection", bg=CARD, fg=TEXT,
+              font=(FONT, 18, "bold")).pack(anchor="w", padx=24, pady=(16, 0))
+tkinter.Label(header, text="UAV imagery  ·  RDD2022 China Drone  ·  YOLOv5 / YOLOv7 / YOLOv8 comparison",
+              bg=CARD, fg=MUTED, font=(FONT, 10)).pack(anchor="w", padx=24, pady=(2, 14))
+tkinter.Frame(main, bg=BORDER, height=1).pack(fill="x")
+
+status = tkinter.StringVar(value="Ready. Start with Upload Dataset.")
+tkinter.Label(main, textvariable=status, bg=BG, fg=MUTED, font=(FONT, 9), anchor="w").pack(
+    side="bottom", fill="x", padx=24, pady=(0, 10))
+
+body = tkinter.Frame(main, bg=BG)
+body.pack(fill="both", expand=True, padx=20, pady=16)
+body.columnconfigure(1, weight=1)
+body.rowconfigure(0, weight=1)
+
+
+def card(parent, **grid):
+    """White panel with a 1px border."""
+    outer = tkinter.Frame(parent, bg=BORDER)
+    outer.grid(sticky="nsew", **grid)
+    inner = ttk.Frame(outer, style="Card.TFrame", padding=16)
+    inner.pack(fill="both", expand=True, padx=1, pady=1)
+    return inner
+
+
+def run_step(button, func, label, is_done):
+    """Run a step with a busy cursor, show errors in the window, and tick the step when it succeeds."""
+    def handler():
+        status.set(f"Running: {label}…")
+        main.config(cursor="watch")
+        main.update_idletasks()
+        try:
+            func()
+        except Exception as e:  # keep the app alive and tell the user what went wrong
+            traceback.print_exc()
+            show(f"{label} failed:\n{e}\n")
+            status.set(f"{label} failed. See the output panel.")
+            return
+        finally:
+            main.config(cursor="")
+        if is_done():
+            button.configure(text=f"✓  {label}", style="Done.Step.TButton")
+        status.set(f"{label} finished.")
+    return handler
+
+
+sidebar = card(body, row=0, column=0, padx=(0, 16))
+steps = [
+    ("DATA", [
+        ("Upload Dataset", UploadDataset, lambda: data is not None),
+        ("Preview Annotations", PreprocessDataset, lambda: data is not None),
+        ("Split Train / Test", split, lambda: testImages is not None),
+    ]),
+    ("MODELS", [
+        ("YOLOv5  ·  Baseline", RunYOLOV5, lambda: "YoloV5" in metrics),
+        ("YOLOv7  ·  Proposed", RunYOLOV7, lambda: "YoloV7" in metrics),
+        ("YOLOv8  ·  Extension", RunYOLOV8, lambda: "YoloV8" in metrics),
+    ]),
+    ("RESULTS", [
+        ("Comparison Graph", comparisonGraph, lambda: False),
+        ("Detect Damage in Image", damageDetection, lambda: False),
+    ]),
 ]
-for i, (label, command) in enumerate(buttons):
-    Button(main, text=label, command=command, font=('times', 13, 'bold')).place(x=50, y=100 + i * 47)
+for i, (section, items) in enumerate(steps):
+    ttk.Label(sidebar, text=section, style="Section.TLabel").pack(anchor="w", pady=(0 if i == 0 else 16, 6))
+    for label, func, is_done in items:
+        btn = ttk.Button(sidebar, text=f"    {label}", style="Step.TButton", width=28, cursor="hand2")
+        btn.configure(command=run_step(btn, func, label, is_done))
+        btn.pack(fill="x", pady=3)
 
-text = Text(main, height=30, width=118, font=('times', 12, 'bold'))
-scroll = Scrollbar(text)
+output = card(body, row=0, column=1)
+output.columnconfigure(0, weight=1)
+output.rowconfigure(1, weight=1)
+ttk.Label(output, text="OUTPUT", style="Section.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 8))
+text = tkinter.Text(output, wrap="word", font=("Consolas", 11), bg="#FAFBFD", fg=TEXT, relief="flat",
+                    padx=14, pady=12, highlightthickness=1, highlightbackground=BORDER,
+                    highlightcolor=ACCENT, insertbackground=TEXT, selectbackground=HOVER)
+text.grid(row=1, column=0, columnspan=2, sticky="nsew")
+scroll = ttk.Scrollbar(output, orient="vertical", command=text.yview)
+scroll.grid(row=1, column=2, sticky="ns")
 text.configure(yscrollcommand=scroll.set)
-text.place(x=330, y=100)
+ttk.Button(output, text="Clear", style="Ghost.TButton", cursor="hand2",
+           command=lambda: text.delete("1.0", END)).grid(row=0, column=1, columnspan=2, sticky="e", pady=(0, 8))
+show("Work through the steps on the left from top to bottom.\n"
+     "Each step needs the one before it; finished steps get a ✓.\n")
 
 if __name__ == "__main__":
     main.mainloop()
