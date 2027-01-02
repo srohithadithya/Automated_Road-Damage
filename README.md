@@ -11,6 +11,7 @@
 [![OpenCV](https://img.shields.io/badge/OpenCV-5.1-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
 [![Dataset](https://img.shields.io/badge/Dataset-RDD2022%20China%20Drone-2E7D32)](#-dataset)
 [![Tests](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)](#-testing)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [Overview](#-overview) •
 [Features](#-key-features) •
@@ -338,6 +339,8 @@ Automated_road-damage/
 │       └── annotations/xmls/   # Pascal VOC annotations (.xml)
 ├── .gitattributes              # Git LFS rules for model/
 ├── .gitignore
+├── assets/                     # Result charts used in this README
+├── LICENSE                     # MIT
 └── README.md
 ```
 
@@ -399,6 +402,12 @@ It plots the models you have run in this session. Run all three model steps firs
 - [ ] Train the detector on all five RDD2022 classes, not only potholes
 - [ ] Add a command-line mode for batch detection over a folder
 - [ ] Plot training curves from the stored `v*_history.pckl` files
+
+---
+
+## 📄 License
+
+Released under the [MIT License](LICENSE). The RDD2022 dataset keeps its own license; see the [dataset repository](https://github.com/sekilab/RoadDamageDetector).
 
 ---
 
