@@ -1,5 +1,4 @@
 import os
-import pickle
 import tkinter
 import traceback
 from tkinter import END, filedialog, ttk
@@ -10,20 +9,15 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
-from sklearn.model_selection import train_test_split
-from tensorflow.keras.applications import MobileNetV2
-from tensorflow.keras.callbacks import ModelCheckpoint
-from tensorflow.keras.layers import Conv2D, Dense, Dropout, Flatten, Input, MaxPooling2D
-from tensorflow.keras.models import Model, load_model
-from tensorflow.keras.optimizers import Adam
-from tensorflow.keras.utils import to_categorical
 from ultralytics import YOLO
 
-from dataset import CLASSES, IMG_SIZE, build_dataset, denormalize_box
+from dataset import CLASSES, denormalize_box, load_or_build, split_dataset
+from models import get_model
 
 # All paths below are relative to this folder, so the app works from any working directory.
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 DATASET_DIR = "RDD2022_China_Drone"
+CACHE = "model/dataset.npz"
 CONFIDENCE = 0.3
 
 data = labels = bboxes = None                    # full dataset
@@ -51,22 +45,15 @@ def need(value, step):
 def UploadDataset():
     global data, labels, bboxes
     folder = filedialog.askdirectory(initialdir=".") or DATASET_DIR
-    show(f"{folder} loaded\n\n")
-    if os.path.exists("model/X1.npy"):  # images already processed: load the cache
-        data = np.load('model/X1.npy')
-        labels = np.load('model/Y1.npy')
-        bboxes = np.load('model/Z1.npy')
-    else:
-        if not os.path.isdir(os.path.join(folder, 'annotations', 'xmls')):
-            show(f"{folder} has no annotations/xmls folder. Select the RDD2022_China_Drone folder.\n")
-            return
-        show("Processing images, this can take a while...\n", clear=False)
-        data, labels, bboxes = build_dataset(folder)
-        np.save('model/X1.npy', data)
-        np.save('model/Y1.npy', labels)
-        np.save('model/Z1.npy', bboxes)
+    if not os.path.exists(CACHE) and not os.path.isdir(os.path.join(folder, 'annotations', 'xmls')):
+        show(f"{folder} has no annotations/xmls folder. Select the RDD2022_China_Drone folder.\n")
+        return
+    show(f"{folder} selected\n" + ("" if os.path.exists(CACHE) else "Processing images for the first time...\n"))
+    data, labels, bboxes = load_or_build(folder, CACHE)
     show("Dataset images loaded\n", clear=False)
     show(f"Total images found in dataset : {data.shape[0]}\n", clear=False)
+    show("Images per class : " + ", ".join(f"{c} {n}" for c, n in zip(CLASSES, np.bincount(labels))) + "\n",
+         clear=False)
 
 
 def PreprocessDataset():
@@ -82,6 +69,7 @@ def PreprocessDataset():
     show("Dataset images are preprocessed")
     plt.imshow(cv2.cvtColor(sample, cv2.COLOR_BGR2RGB))
     plt.title(f"Sample: {CLASSES[labels[idx]]}")
+    plt.axis("off")
     plt.show()
 
 
@@ -89,9 +77,7 @@ def split():
     global trainImages, testImages, trainLabels, testLabels, trainBBoxes, testBBoxes
     if not need(data, "Upload Dataset"):
         return
-    onehot = to_categorical(labels, num_classes=len(CLASSES))
-    (trainImages, testImages, trainLabels, testLabels, trainBBoxes, testBBoxes) = train_test_split(
-        data, onehot, bboxes, test_size=0.20, random_state=42, stratify=labels)
+    (trainImages, testImages, trainLabels, testLabels, trainBBoxes, testBBoxes) = split_dataset(data, labels, bboxes)
     show(f"Dataset images loaded: {data.shape[0]}\n")
     show(f"80% dataset for training : {trainImages.shape[0]}\n", clear=False)
     show(f"20% dataset for testing  : {testImages.shape[0]}", clear=False)
@@ -116,70 +102,25 @@ def calculateMetrics(algorithm, predict, testY):
     plt.show()
 
 
-def save_history(hist, path):
-    with open(path, 'wb') as f:
-        pickle.dump(hist.history, f)
+def evaluate(name):
+    """Load (or train, if no weights are saved) one model and score it on the test set."""
+    if not need(testImages, "Split Train / Test"):
+        return
+    model = get_model(name, train=(trainImages, trainLabels, trainBBoxes), log=show)
+    predict = np.argmax(model.predict(testImages, verbose=0)[1], axis=1)
+    calculateMetrics(name, predict, np.argmax(testLabels, axis=1))
 
 
 def RunYOLOV5():
-    if not need(testImages, "Split Train / Test"):
-        return
-    input_img = Input(shape=(IMG_SIZE, IMG_SIZE, 3))
-    x = Conv2D(32, (3, 3), padding='same', activation='relu')(input_img)
-    x = Conv2D(32, (3, 3), padding='same', activation='relu')(x)
-    x = MaxPooling2D((2, 2))(x)
-    x = Conv2D(64, (3, 3), padding='same', activation='relu')(x)
-    x = Conv2D(64, (3, 3), padding='same', activation='relu')(x)
-    x = MaxPooling2D((2, 2))(x)
-    x = Flatten()(x)
-    x = Dense(512, activation='relu')(x)
-    x = Dense(512, activation='relu')(x)
-    x_bb = Dense(12, name='bb')(x)                                         # 3 boxes x 4 coords
-    x_class = Dense(len(CLASSES), activation='softmax', name='class')(x)   # damage class
-    yolov5_model = Model([input_img], [x_bb, x_class])
-    yolov5_model.compile(Adam(learning_rate=0.001), loss=['mse', 'categorical_crossentropy'],
-                         metrics=['accuracy', 'accuracy'])
-    if not os.path.exists("model/v5.hdf5"):
-        checkpoint = ModelCheckpoint(filepath='model/v5.hdf5', verbose=1, save_best_only=True)
-        hist = yolov5_model.fit(trainImages, [trainBBoxes, trainLabels], batch_size=32, epochs=20,
-                                validation_split=0.2, callbacks=[checkpoint])
-        save_history(hist, 'model/v5_history.pckl')
-    else:
-        yolov5_model.load_weights("model/v5.hdf5")
-    predict = np.argmax(yolov5_model.predict(testImages)[1], axis=1)
-    test = np.argmax(testLabels, axis=1)
-    calculateMetrics("YoloV5", predict, test)
+    evaluate("YoloV5")
 
 
 def RunYOLOV7():
-    if not need(testImages, "Split Train / Test"):
-        return
-    if not os.path.exists("model/v7.hdf5"):
-        base = MobileNetV2(weights='imagenet', include_top=False, input_tensor=Input(shape=(IMG_SIZE, IMG_SIZE, 3)))
-        flatten = Flatten()(base.output)
-        bboxHead = Dense(16, activation="relu")(flatten)
-        bboxHead = Dense(8, activation="relu")(bboxHead)
-        bboxHead = Dense(8, activation="relu")(bboxHead)
-        bboxHead = Dense(12, activation="sigmoid", name="bounding_box")(bboxHead)
-        softmaxHead = Dense(16, activation="relu")(flatten)
-        softmaxHead = Dropout(0.5)(softmaxHead)
-        softmaxHead = Dense(8, activation="relu")(softmaxHead)
-        softmaxHead = Dropout(0.5)(softmaxHead)
-        softmaxHead = Dense(len(CLASSES), activation="softmax", name="class_label")(softmaxHead)
-        yolov7_model = Model(inputs=base.input, outputs=(bboxHead, softmaxHead))
-        yolov7_model.compile(loss={"class_label": "categorical_crossentropy", "bounding_box": "mean_squared_error"},
-                             optimizer=Adam(learning_rate=1e-4),
-                             metrics={"class_label": "accuracy", "bounding_box": "mse"})
-        checkpoint = ModelCheckpoint(filepath='model/v7.hdf5', verbose=1, save_best_only=True)
-        hist = yolov7_model.fit(trainImages, {"class_label": trainLabels, "bounding_box": trainBBoxes},
-                                validation_data=(testImages, {"class_label": testLabels, "bounding_box": testBBoxes}),
-                                batch_size=32, epochs=20, verbose=1, callbacks=[checkpoint])
-        save_history(hist, 'model/v7.pckl')
-    else:
-        yolov7_model = load_model('model/v7.hdf5', compile=False)
-    predict = np.argmax(yolov7_model.predict(testImages)[1], axis=1)
-    test = np.argmax(testLabels, axis=1)
-    calculateMetrics("YoloV7", predict, test)
+    evaluate("YoloV7")
+
+
+def RunYOLOV8():
+    evaluate("YoloV8")
 
 
 def load_yolov8():
@@ -187,18 +128,6 @@ def load_yolov8():
     if yolov8_model is None and os.path.exists("model/best.pt"):
         yolov8_model = YOLO("model/best.pt")
     return yolov8_model
-
-
-def RunYOLOV8():
-    if not need(testImages, "Split Train / Test"):
-        return
-    if not os.path.exists('model/v8_model.hdf5'):
-        show("model/v8_model.hdf5 not found. Pull the model files with 'git lfs pull'.\n")
-        return
-    load_yolov8()
-    predict = np.argmax(load_model('model/v8_model.hdf5', compile=False).predict(testImages)[1], axis=1)
-    test = np.argmax(testLabels, axis=1)
-    calculateMetrics("YoloV8", predict, test)
 
 
 def comparisonGraph():
@@ -227,17 +156,20 @@ def damageDetection():
         return
     detections = model(frame)[0]
     damaged = 0
-    for xmin, ymin, xmax, ymax, confidence, _cls in detections.boxes.data.tolist():
+    for xmin, ymin, xmax, ymax, confidence, cls in detections.boxes.data.tolist():
         if confidence >= CONFIDENCE:
             xmin, ymin, xmax, ymax = int(xmin), int(ymin), int(xmax), int(ymax)
             cv2.rectangle(frame, (xmin, ymin), (xmax, ymax), (0, 255, 0), 2)
-            cv2.putText(frame, f"Road Damaged {confidence:.2f}", (xmin, max(ymin - 10, 20)),
+            cv2.putText(frame, f"{model.names[int(cls)]} {confidence:.2f}", (xmin, max(ymin - 10, 20)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
             damaged += 1
     if damaged == 0:
         cv2.putText(frame, "No Damage Detected", (30, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 3)
-    show(f"{os.path.basename(filename)}: {damaged} damaged region(s) detected\n")
+    show(f"{os.path.basename(filename)}: {damaged} damaged region(s) detected "
+         f"(confidence >= {CONFIDENCE})\n")
     plt.imshow(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    plt.title(os.path.basename(filename))
+    plt.axis("off")
     plt.show()
 
 

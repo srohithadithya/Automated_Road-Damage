@@ -58,3 +58,21 @@ def build_dataset(root_dir):
         labels.append(label)
         boxes.append(bb)
     return np.asarray(images, dtype=np.uint8), np.asarray(labels, dtype=np.int32), np.asarray(boxes)
+
+
+def load_or_build(root_dir, cache_path):
+    """Load the processed arrays from cache_path, building and caching them from root_dir if missing."""
+    if os.path.exists(cache_path):
+        with np.load(cache_path) as f:
+            return f['images'], f['labels'], f['boxes']
+    images, labels, boxes = build_dataset(root_dir)
+    np.savez(cache_path, images=images, labels=labels, boxes=boxes)
+    return images, labels, boxes
+
+
+def split_dataset(images, labels, boxes, test_size=0.20, seed=42):
+    """Stratified train/test split with one-hot labels.
+    Returns (train_images, test_images, train_onehot, test_onehot, train_boxes, test_boxes)."""
+    from sklearn.model_selection import train_test_split
+    onehot = np.eye(len(CLASSES), dtype=np.float32)[labels]
+    return train_test_split(images, onehot, boxes, test_size=test_size, random_state=seed, stratify=labels)

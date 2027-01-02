@@ -10,11 +10,8 @@ build/
 dist/
 *.egg-info/
 
-# Intermediate/Generated Files (usually unwanted)
-RoadDamage/model/*.pckl
-RoadDamage/model/X.txt.npy
-RoadDamage/model/Y.txt.npy
-RoadDamage/model/bb.txt.npy
+# Generated dataset cache (rebuilt from RDD2022_China_Drone on first run)
+RoadDamage/model/dataset.npz
 
 # OS
 .DS_Store
